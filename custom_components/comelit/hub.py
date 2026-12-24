@@ -3,6 +3,7 @@
 import json
 import logging
 from threading import Event, Thread
+import time
 
 from homeassistant.components.climate import HVACMode
 from homeassistant.const import (
@@ -206,29 +207,55 @@ class CommandHub:
         except Exception as e:
             _LOGGER.exception("Error setting temperature %s", e)
 
-    def climate_set_state(self, id, state):
-        try:
-            _LOGGER.info(f"Setting climate {id} to state {state}")
-            if state == HVACMode.HEAT:
-                act_type = 4
-                act_params = [1]
-            elif state == HVACMode.COOL:
-                act_type = 4
-                act_params = [0]
-            # OFF
-            else:
-                act_type = 0
-                act_params = [0]
-            req = {
+    def climate_set_control_mode(self, id, mode):
+        """Set Comelit thermostat operating mode (1=AUTO, 2=MANUAL)."""
+        self._hub.publish(
+            {
                 "req_type": RequestType.TEMPERATURE,
                 "req_sub_type": 3,
                 "obj_id": id,
-                "act_type": act_type,
-                "act_params": act_params,
+                "act_type": 13,
+                "act_params": [int(mode)],
             }
-            self._hub.publish(req)
-        except Exception as e:
-            _LOGGER.exception("Error setting climate state %s", e)
+        )
+
+    def climate_request_state(self, id):
+        """Request an authoritative detail_level=2 thermostat snapshot."""
+        self._hub.publish(
+            {
+                "req_type": RequestType.STATUS,
+                "req_sub_type": -1,
+                "obj_id": id,
+                "detail_level": 2,
+            }
+        )
+
+    def climate_set_state(self, id, state):
+        if state not in (HVACMode.HEAT, HVACMode.COOL, HVACMode.OFF):
+            raise ValueError("Unsupported HVAC mode")
+        if state != HVACMode.OFF:
+            # Season selection alone does not enable a thermostat that is OFF.
+            self._hub.publish(
+                {
+                    "req_type": RequestType.TEMPERATURE,
+                    "req_sub_type": 3,
+                    "obj_id": id,
+                    "act_type": 4,
+                    "act_params": [1 if state == HVACMode.HEAT else 0],
+                }
+            )
+            time.sleep(0.5)
+            self.climate_set_control_mode(id, 2)
+            time.sleep(0.5)
+        self._hub.publish(
+            {
+                "req_type": RequestType.TEMPERATURE,
+                "req_sub_type": 3,
+                "obj_id": id,
+                "act_type": 0,
+                "act_params": [0 if state == HVACMode.OFF else 1],
+            }
+        )
 
     def climate_set_auto_man(self, id, mode):
         """Set Comelit thermostat AUTO (1) or MANUAL (2)."""
@@ -282,6 +309,12 @@ class ComelitHub:
         self._stopping = Event()
         self.sensors = {}
         self.climates = {}
+        self.device_info = None
+        self._climate_data = {}
+        self._climate_live_data = {}
+        self._climate_live_seen = {}
+        self._climate_last_refresh = {}
+        self._climate_subscriptions = set()
         self.climate_selects = {}
         self.select_add_entities = None
         self.hass = None
@@ -376,6 +409,7 @@ class ComelitHub:
 
     def token(self, payload):
         self.sessiontoken = payload[HubFields.TOKEN]
+        self._climate_subscriptions = set()
 
     def announce(self):
         req = {"req_type": RequestType.ANNOUNCE, "req_sub_type": -1, "agent_type": 0}
@@ -459,8 +493,21 @@ class ComelitHub:
         else:
             self.climate_selects[id].update_auto_man(auto_man)
 
-    def update_climate(self, id, description, data):
+    def update_climate(self, id, description, data, live=False):
         try:
+            if not hasattr(self, "_climate_data"):
+                self._climate_data = {}
+                self._climate_live_data = {}
+                self._climate_live_seen = {}
+                self._climate_last_refresh = {}
+            if live:
+                self._climate_live_data.setdefault(id, {}).update(data)
+                self._climate_live_seen[id] = time.monotonic()
+            data = {**self._climate_data.get(id, {}), **data}
+            self._climate_data[id] = dict(data)
+            # A hierarchy/configuration snapshot may still carry an older
+            # target. The object's real-time state is authoritative.
+            data.update(self._climate_live_data.get(id, {}))
             if HubClasses.TEMPERATURE not in id:
                 raise ValueError(f"{id} is not a climate entity")
             measured_temp = format(float(data[HubFields.TEMPERATURE]), ".1f")
@@ -469,12 +516,13 @@ class ComelitHub:
             target = format(float(data[HubFields.TARGET_TEMPERATURE]), ".1f")
             target = float(target) / 10
 
-            auto_man = int(data["auto_man"])
-            is_enabled = auto_man == 2
+            control_mode = int(data["auto_man"])
+            is_enabled = control_mode in (1, 2, 3, 4)
             is_winter_season = bool(int(data[HubFields.WINTER_SEASON]))
-            status = bool(int(data[HubFields.STATUS]) & 1)
+            status = int(data[HubFields.STATUS])
             state_dict = {
-                "auto_man": auto_man,
+                "auto_man": control_mode,
+                "control_mode": control_mode,
                 "is_enabled": is_enabled,
                 "is_winter_season": is_winter_season,
                 "status": status,
@@ -491,20 +539,38 @@ class ComelitHub:
                     self.update_climate_select,
                     id,
                     description,
-                    auto_man,
+                    control_mode,
                 )
 
-            climate = ComelitClimate(id, description, state_dict, CommandHub(self))
+            climate = ComelitClimate(
+                id,
+                description,
+                state_dict,
+                CommandHub(self),
+                device_info=getattr(self, "device_info", None),
+            )
 
             name = climate.entity_name
-            if climate.name not in self.climates:  # Add the new sensor
+            if climate.name not in self.climates:  # Add the new thermostat
                 if hasattr(self, "climate_add_entities"):
                     self.climate_add_entities([climate])
                     self.climates[name] = climate
                     _LOGGER.info("added the climate %s", name)
             else:
                 self.climates[name].update_state(state_dict)
-                # _LOGGER.debug("updated the climate %s", name)
+            if not hasattr(self, "_climate_subscriptions"):
+                self._climate_subscriptions = set()
+            if id not in self._climate_subscriptions:
+                self._climate_subscriptions.add(id)
+                self.publish({"req_type": 3, "req_sub_type": 5, "obj_id": id})
+                self.publish(
+                    {
+                        "req_type": RequestType.STATUS,
+                        "req_sub_type": -1,
+                        "obj_id": id,
+                        "detail_level": 2,
+                    }
+                )
         except Exception as e:
             _LOGGER.exception("Error updating climate %s %s", e, data)
 
@@ -666,8 +732,20 @@ class ComelitHub:
     def status(self, payload):
         _LOGGER.debug("Dispatching status")
         try:
-            elements = payload["out_data"][0][HubFields.ELEMENTS]
-            self.update_entities(elements)
+            for item in payload.get("out_data", []):
+                if HubFields.ELEMENTS in item:
+                    self.update_entities(item[HubFields.ELEMENTS])
+                else:
+                    data = item.get("data", item)
+                    entity_id = data.get("id", item.get("id", ""))
+                    if entity_id in getattr(self, "_climate_data", {}):
+                        old = self._climate_data[entity_id]
+                        self.update_climate(
+                            entity_id,
+                            data.get("descrizione", old["descrizione"]),
+                            data,
+                            live=True,
+                        )
         except Exception as e:
             _LOGGER.exception("Status error: %s", e)
 
@@ -682,6 +760,21 @@ def update_status(hub):
             "detail_level": 1,
         }
         hub.publish(req)
+        now = time.monotonic()
+        for entity_id in list(getattr(hub, "_climate_data", {})):
+            if (
+                now - hub._climate_live_seen.get(entity_id, 0) > 15
+                and now - hub._climate_last_refresh.get(entity_id, 0) > 15
+            ):
+                hub._climate_last_refresh[entity_id] = now
+                hub.publish(
+                    {
+                        "req_type": RequestType.STATUS,
+                        "req_sub_type": -1,
+                        "obj_id": entity_id,
+                        "detail_level": 2,
+                    }
+                )
     except Exception as e:
         _LOGGER.exception("Error updating status: %s", e)
 
