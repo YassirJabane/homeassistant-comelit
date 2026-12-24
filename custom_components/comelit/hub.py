@@ -200,7 +200,7 @@ class CommandHub:
                 "req_sub_type": 3,
                 "obj_id": id,
                 "act_type": 2,
-                "act_params": [int(temperature * 10)],
+                "act_params": [int(round(temperature * 10))],
             }
             self._hub.publish(req)
         except Exception as e:
@@ -318,7 +318,8 @@ class ComelitHub:
         self.client.on_connect = connect_callback
         self.client.on_disconnect = disconnect_callback
         self.client.username_pw_set(mqtt_user, mqtt_password)
-        self.client.connect(hub_host, mqtt_port, 45)
+        self.client.reconnect_delay_set(min_delay=1, max_delay=30)
+        self.client.connect_async(hub_host, mqtt_port, 45)
         self.status_thread = StatusUpdater("Thread#1", self._scan_interval, self)
 
     def start(self):
@@ -425,7 +426,7 @@ class ComelitHub:
                 sensor = TemperatureSensor(id, description, value)
 
                 if (
-                    data["type"] == 9 and data["sub_type"] == 16
+                    data["type"] == 9 and data["sub_type"] in (16, 20)
                 ):  # Add the humidity sensor
                     humidity = data[HubFields.HUMIDITY]
                     humidity_sensor = HumiditySensor(id, description, humidity)
@@ -652,7 +653,7 @@ class ComelitHub:
     def update_temperature(self, id, description, data):
         self.update_sensor(id, description, data)
         # skip creating the climate for the PT100 sensor and add compatibility for ONE
-        if data.get(HubFields.SUB_TYPE) in (16, 12):
+        if data.get(HubFields.SUB_TYPE) in (12, 16, 20):
             self.update_climate(id, description, data)
 
     def update_blind(self, id, description, data):
