@@ -1,0 +1,16 @@
+comelit-vip — Python client for Comelit ViP intercoms
+
+Copyright (C) 2026 ttmx <git@tteles.dev>
+
+This program is free software for the public under the terms of the GNU General
+Public License version 3 (or, at your option, any later version), the full text
+of which follows below.
+
+ADDITIONAL AUTHOR RESERVATION: ttmx, also identified by git@tteles.dev, as the
+sole copyright holder, may do whatever he wants with this work, including using,
+modifying, relicensing, sublicensing, and distributing it under any terms,
+including proprietary terms. This reservation applies only to ttmx
+(git@tteles.dev) and does not restrict or alter the GPL-3.0-or-later rights
+granted to everyone else below.
+
+-------------------------------------------------------------------------------
