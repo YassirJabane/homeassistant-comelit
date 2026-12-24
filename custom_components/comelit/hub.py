@@ -19,6 +19,8 @@ import paho.mqtt.client as mqtt
 
 from .climate import ComelitClimate
 from .cover import ComelitCover
+from .event import ComelitDoorbell
+from .humidifier import ComelitDehumidifier
 from .light import ComelitLight
 from .scene import ComelitScenario
 from .select import ComelitClimateSelect
@@ -322,6 +324,10 @@ class ComelitHub:
         self.covers = {}
         self.scenes = {}
         self.switches = {}
+        self.doorbells = {}
+        self.dehumidifiers = {}
+        self._pending_requests = set()
+        self._vip_subscriptions = set()
         self.client_name = client_name
         self.sequence_id = 1
         self.agent_id = 10
@@ -381,6 +387,18 @@ class ComelitHub:
             return
         try:
             req_type = payload["req_type"]
+            response_key = (payload.get("seq_id"), req_type)
+            is_response = response_key in self._pending_requests
+            self._pending_requests.discard(response_key)
+            object_id = payload.get("obj_id")
+            if (
+                not is_response
+                and object_id in self.doorbells
+                and req_type == RequestType.STATUS
+                and payload.get("out_data")
+                and payload.get("req_result", 0) == 0
+            ):
+                self.doorbells[object_id].notification_received()
 
             options = {
                 RequestType.ANNOUNCE: self.manage_announce,
@@ -408,7 +426,12 @@ class ComelitHub:
         self.publish(req)
 
     def token(self, payload):
+        self._vip_subscriptions.clear()
+        for doorbell in self.doorbells.values():
+            doorbell.reconnected()
         self.sessiontoken = payload[HubFields.TOKEN]
+        for object_id in self.doorbells:
+            self.update_vip(object_id, "Campanello")
         self._climate_subscriptions = set()
 
     def announce(self):
@@ -438,6 +461,9 @@ class ComelitHub:
     def publish(self, data):
         if self._stopping.is_set():
             return
+        if len(self._pending_requests) > 512:
+            self._pending_requests.clear()
+        self._pending_requests.add((self.sequence_id, data.get("req_type")))
         publish(
             self.client,
             self.topic_rx,
@@ -508,6 +534,8 @@ class ComelitHub:
             # A hierarchy/configuration snapshot may still carry an older
             # target. The object's real-time state is authoritative.
             data.update(self._climate_live_data.get(id, {}))
+            if int(data.get("sub_type", 0)) in (16, 17) and "soglia_attiva_umi" in data:
+                self.update_dehumidifier(id, description, data)
             if HubClasses.TEMPERATURE not in id:
                 raise ValueError(f"{id} is not a climate entity")
             measured_temp = format(float(data[HubFields.TEMPERATURE]), ".1f")
@@ -573,6 +601,40 @@ class ComelitHub:
                 )
         except Exception as e:
             _LOGGER.exception("Error updating climate %s %s", e, data)
+
+    def update_vip(self, object_id, description):
+        if object_id not in self.doorbells and hasattr(self, "event_add_entities"):
+            doorbell = ComelitDoorbell(
+                object_id,
+                description,
+                self,
+                device_info=getattr(self, "device_info", None),
+            )
+            self.doorbells[object_id] = doorbell
+            self.event_add_entities([doorbell])
+        if (
+            self.sessiontoken
+            and object_id in self.doorbells
+            and object_id not in self._vip_subscriptions
+        ):
+            self._vip_subscriptions.add(object_id)
+            self.publish({"req_type": 3, "req_sub_type": 5, "obj_id": object_id})
+
+    def update_dehumidifier(self, object_id, description, data):
+        if object_id not in self.dehumidifiers:
+            if not hasattr(self, "humidifier_add_entities"):
+                return
+            entity = ComelitDehumidifier(
+                object_id,
+                description,
+                data,
+                self,
+                device_info=getattr(self, "device_info", None),
+            )
+            self.dehumidifiers[object_id] = entity
+            self.humidifier_add_entities([entity])
+        else:
+            self.dehumidifiers[object_id].update_state(dict(data))
 
     def update_light(self, id, description, data):
         try:
@@ -715,6 +777,8 @@ class ComelitHub:
             if hub_class in entity_id:
                 handler(entity_id, item[HubFields.DESCRIPTION], item)
                 return
+        if entity_id.startswith("VIP#") or int(item.get("type", 0)) == 2000:
+            self.update_vip(entity_id, item.get(HubFields.DESCRIPTION, "Campanello"))
 
     def update_temperature(self, id, description, data):
         self.update_sensor(id, description, data)
