@@ -22,11 +22,23 @@ def setup_platform(hass, _config, add_entities, _discovery_info=None):
     hass.loop.call_soon_threadsafe(register_platform)
 
 
+async def async_setup_entry(hass, entry, async_add_entities):
+    """Set up Comelit climate mode select platform from a config entry."""
+    hub = hass.data[DOMAIN][entry.entry_id]["hub"]
+
+    def _add(entities):
+        hass.loop.call_soon_threadsafe(async_add_entities, entities)
+
+    hub.select_add_entities = _add
+    if hub.climate_selects:
+        async_add_entities(list(hub.climate_selects.values()))
+
+
 class ComelitClimateSelect(ComelitDevice, SelectEntity):
     """Choose operating mode independently from heating/cooling season."""
 
-    def __init__(self, id, description, auto_man, hub):
-        ComelitDevice.__init__(self, id, "climate_mode", description)
+    def __init__(self, id, description, auto_man, hub, device_info=None):
+        ComelitDevice.__init__(self, id, "climate_mode", description, device_info=device_info)
         self._hub = hub
         self._auto_man = auto_man
 

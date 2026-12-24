@@ -18,9 +18,20 @@ def setup_platform(hass, _config, add_entities, _discovery_info=None):
     _LOGGER.info("Comelit Vedo Alarm Integration started")
 
 
+async def async_setup_entry(hass, entry, async_add_entities):
+    """Set up Comelit Vedo alarm control panel from a config entry."""
+    vedo = hass.data[DOMAIN][entry.entry_id].get("vedo")
+    if vedo is not None:
+        def _add(entities):
+            hass.loop.call_soon_threadsafe(async_add_entities, entities)
+
+        vedo.alarm_add_entities = _add
+        _LOGGER.info("Comelit Vedo Alarm Integration started")
+
+
 class VedoAlarm(ComelitDevice, AlarmControlPanelEntity):
-    def __init__(self, id, description, state, vedo):
-        ComelitDevice.__init__(self, id, "vedo", description)
+    def __init__(self, id, description, state, vedo, device_info=None):
+        ComelitDevice.__init__(self, id, "vedo", description, device_info=device_info)
         self._vedo = vedo
         self._state = state
 

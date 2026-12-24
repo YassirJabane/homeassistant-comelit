@@ -1,10 +1,14 @@
+"""Base entity class for Comelit SimpleHome/Vedo devices."""
+
 from homeassistant.helpers.entity import Entity
 
 from .const import DOMAIN
 
 
 class ComelitDevice(Entity):
-    def __init__(self, id, device_type, name):
+    """Base entity keeping legacy unique_id/name format while supporting device_info."""
+
+    def __init__(self, id, device_type, name, device_info=None):
         """Initialize the Comelit device."""
         self._is_available = True
         self._device_type = device_type
@@ -20,6 +24,8 @@ class ComelitDevice(Entity):
                 DOMAIN, device_type, name.lower().replace(" ", "-")
             )
             self._unique_id = f"{DOMAIN}_{device_type}_{id}"
+        if device_info is not None:
+            self._attr_device_info = device_info
 
     @property
     def name(self):

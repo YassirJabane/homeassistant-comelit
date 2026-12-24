@@ -23,6 +23,17 @@ def setup_platform(hass, _config, add_entities, _discovery_info=None):
     _LOGGER.info("Comelit Sensor Integration started")
 
 
+async def async_setup_entry(hass, entry, async_add_entities):
+    """Set up Comelit platform from a config entry."""
+    hub = hass.data[DOMAIN][entry.entry_id]["hub"]
+
+    def _add(entities):
+        hass.loop.call_soon_threadsafe(async_add_entities, entities)
+
+    hub.sensor_add_entities = _add
+    _LOGGER.info("Comelit Sensor Integration started")
+
+
 class ComelitSensor(ComelitDevice, SensorEntity):  # <-- Changed
     def __init__(
         self,
@@ -34,8 +45,9 @@ class ComelitSensor(ComelitDevice, SensorEntity):  # <-- Changed
         unit_of_measurement,
         device_class,
         state_class=None,
+        device_info=None,
     ):
-        ComelitDevice.__init__(self, id, type, description)
+        ComelitDevice.__init__(self, id, type, description, device_info=device_info)
         self._type = type
         self._icon = icon
         self._state = state
@@ -62,7 +74,7 @@ class ComelitSensor(ComelitDevice, SensorEntity):  # <-- Changed
 
 
 class PowerSensor(ComelitSensor):
-    def __init__(self, id, description, value, prod):
+    def __init__(self, id, description, value, prod, device_info=None):
         """Initialize the sensor."""
         self.prod = prod
         if prod:
@@ -81,13 +93,14 @@ class PowerSensor(ComelitSensor):
             UnitOfPower.WATT,
             SensorDeviceClass.POWER,
             SensorStateClass.MEASUREMENT,
+            device_info=device_info,
         )
 
 
 class TemperatureSensor(ComelitSensor):
     """Representation of a Sensor."""
 
-    def __init__(self, id, description, value):
+    def __init__(self, id, description, value, device_info=None):
         """Initialize the sensor."""
         ComelitSensor.__init__(
             self,
@@ -99,11 +112,12 @@ class TemperatureSensor(ComelitSensor):
             UnitOfTemperature.CELSIUS,
             SensorDeviceClass.TEMPERATURE,
             SensorStateClass.MEASUREMENT,
-        )  # <-- Added)
+            device_info=device_info,
+        )
 
 
 class HumiditySensor(ComelitSensor):
-    def __init__(self, id, description, value):
+    def __init__(self, id, description, value, device_info=None):
         """Initialize the sensor."""
         ComelitSensor.__init__(
             self,
@@ -115,4 +129,5 @@ class HumiditySensor(ComelitSensor):
             "%",
             SensorDeviceClass.HUMIDITY,
             SensorStateClass.MEASUREMENT,
-        )  # <-- Added)
+            device_info=device_info,
+        )

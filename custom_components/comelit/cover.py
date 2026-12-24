@@ -16,9 +16,20 @@ def setup_platform(hass, _config, add_entities, _discovery_info=None):
     _LOGGER.info("Comelit Cover Integration started")
 
 
+async def async_setup_entry(hass, entry, async_add_entities):
+    """Set up Comelit platform from a config entry."""
+    hub = hass.data[DOMAIN][entry.entry_id]["hub"]
+
+    def _add(entities):
+        hass.loop.call_soon_threadsafe(async_add_entities, entities)
+
+    hub.cover_add_entities = _add
+    _LOGGER.info("Comelit Cover Integration started")
+
+
 class ComelitCover(ComelitDevice, CoverEntity):
-    def __init__(self, id, description, closed, position, hub):
-        ComelitDevice.__init__(self, id, None, description)
+    def __init__(self, id, description, closed, position, hub, device_info=None):
+        ComelitDevice.__init__(self, id, None, description, device_info=device_info)
         self._state = closed
         self._hub = hub
         if position != -1:

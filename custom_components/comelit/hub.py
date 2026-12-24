@@ -479,17 +479,17 @@ class ComelitHub:
             if HubClasses.POWER_CONSUMPTION in id or HubClasses.FTV in id:
                 value = format(float(data[HubFields.INSTANT_POWER]), ".2f")
                 prod = data[HubFields.PRODUCTION] == "1"
-                sensor = PowerSensor(id, description, value, prod)
+                sensor = PowerSensor(id, description, value, prod, device_info=getattr(self, "device_info", None))
             else:
                 value = format(float(data[HubFields.TEMPERATURE]), ".1f")
                 value = float(value) / 10
-                sensor = TemperatureSensor(id, description, value)
+                sensor = TemperatureSensor(id, description, value, device_info=getattr(self, "device_info", None))
 
                 if (
                     data["type"] == 9 and data["sub_type"] in (16, 20)
                 ):  # Add the humidity sensor
                     humidity = data[HubFields.HUMIDITY]
-                    humidity_sensor = HumiditySensor(id, description, humidity)
+                    humidity_sensor = HumiditySensor(id, description, humidity, device_info=getattr(self, "device_info", None))
                     self.add_or_update_sensor(humidity_sensor, humidity)
 
             self.add_or_update_sensor(sensor, value)
@@ -512,7 +512,7 @@ class ComelitHub:
         if self._stopping.is_set():
             return
         if id not in self.climate_selects:
-            selector = ComelitClimateSelect(id, description, auto_man, CommandHub(self))
+            selector = ComelitClimateSelect(id, description, auto_man, CommandHub(self), device_info=getattr(self, "device_info", None))
             self.climate_selects[id] = selector
             if self.select_add_entities is not None:
                 self.select_add_entities([selector])
@@ -657,7 +657,13 @@ class ComelitHub:
                 state = STATE_ON
 
             light = ComelitLight(
-                id, description, state, brightness, rgb, CommandHub(self)
+                id,
+                description,
+                state,
+                brightness,
+                rgb,
+                CommandHub(self),
+                device_info=getattr(self, "device_info", None),
             )
             if id not in self.lights:  # Add the new sensor
                 if hasattr(self, "light_add_entities"):
@@ -702,7 +708,12 @@ class ComelitHub:
             else:  # Add the new cover
                 if hasattr(self, "cover_add_entities"):
                     cover = ComelitCover(
-                        id, description, state, position, CommandHub(self)
+                        id,
+                        description,
+                        state,
+                        position,
+                        CommandHub(self),
+                        device_info=getattr(self, "device_info", None),
                     )
                     self.cover_add_entities([cover])
                     self.covers[id] = cover
@@ -713,7 +724,7 @@ class ComelitHub:
 
     def update_scenario(self, id, description, _data=None):
         try:
-            scene = ComelitScenario(id, description, SceneHub(self))
+            scene = ComelitScenario(id, description, SceneHub(self), device_info=getattr(self, "device_info", None))
             if id not in self.scenes:  # Add the new cover
                 if hasattr(self, "scene_add_entities"):
                     self.scene_add_entities([scene])
@@ -724,7 +735,7 @@ class ComelitHub:
 
     def update_switch(self, id, description, data):
         try:
-            switch = ComelitSwitch(id, description, None, CommandHub(self))
+            switch = ComelitSwitch(id, description, None, CommandHub(self), device_info=getattr(self, "device_info", None))
             if data[HubFields.STATUS] == "1":
                 state = STATE_ON
             else:

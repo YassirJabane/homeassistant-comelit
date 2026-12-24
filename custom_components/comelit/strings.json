@@ -1,0 +1,77 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Comelit SimpleHome/Vedo",
+        "description": "Select which Comelit subsystems you want to configure.",
+        "data": {
+          "enable_hub": "SimpleHome Hub (MQTT)",
+          "enable_vedo": "Vedo alarm central (HTTP)",
+          "enable_vip_audio": "Native ViP intercom audio (optional)"
+        }
+      },
+      "hub": {
+        "title": "SimpleHome Hub",
+        "description": "Enter your Comelit SimpleHome Hub MQTT connection details.",
+        "data": {
+          "host": "Hub IP address or hostname",
+          "port": "MQTT port",
+          "serial": "Hub serial number",
+          "username": "Hub username",
+          "password": "Hub password",
+          "mqtt-user": "MQTT username",
+          "mqtt-password": "MQTT password",
+          "client": "MQTT client ID",
+          "scan_interval": "Polling interval (seconds)"
+        }
+      },
+      "vedo": {
+        "title": "Comelit Vedo",
+        "description": "Enter your Comelit Vedo alarm central connection details.",
+        "data": {
+          "host": "Vedo IP address or hostname",
+          "port": "HTTP port",
+          "password": "Vedo user code",
+          "scan_interval": "Polling interval (seconds)",
+          "binary_sensors": "Expose zone binary sensors"
+        }
+      },
+      "vip_audio": {
+        "title": "Native ViP Intercom Audio",
+        "description": "Optional on-demand ViP audio bridge (TCP :64100, G.711 A-law).",
+        "data": {
+          "host": "ViP panel/gateway IP address",
+          "token": "ViP user token (32 hex chars)",
+          "source": "Client ViP logical address",
+          "entrance": "Entrance panel ViP address"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Unable to reach the device at the specified host and port.",
+      "invalid_input": "Please fill in all required fields.",
+      "invalid_token": "Token must be a 32-character hexadecimal string.",
+      "invalid_address": "ViP address must be 1 to 10 alphanumeric or '#' characters.",
+      "select_at_least_one": "Select at least one subsystem to configure."
+    },
+    "abort": {
+      "already_configured": "This Comelit device is already configured.",
+      "empty_import": "No valid Comelit YAML configuration found to import.",
+      "reconfigure_successful": "Comelit configuration updated successfully."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Comelit Options",
+        "description": "Customize polling interval and optional platforms.",
+        "data": {
+          "scan_interval": "Hub polling interval (seconds)",
+          "enable_doorbell": "Enable ViP doorbell event entity",
+          "enable_dehumidifier": "Enable independent dehumidifier entities",
+          "enable_climate_select": "Enable AUTO/MANUALE/OFF select entities for thermostats"
+        }
+      }
+    }
+  }
+}

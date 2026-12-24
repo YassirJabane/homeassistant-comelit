@@ -49,6 +49,7 @@ class ComelitVedo:
         self.port = port
         self.password = password
         self.expose_bin_sensors = expose_bin_sensors
+        self.device_info = None
         self.vedo_updater = SensorUpdater("Thread#BS", scan_interval, self)
 
     def start(self):
@@ -175,7 +176,7 @@ class ComelitVedo:
             if sensor_id not in self.sensors:
                 # Add new sensor
                 if hasattr(self, "binary_sensor_add_entities"):
-                    sensor = VedoSensor(sensor_id, name, state)
+                    sensor = VedoSensor(sensor_id, name, state, device_info=getattr(self, "device_info", None))
                     self.binary_sensor_add_entities([sensor])
                     self.sensors[sensor_id] = sensor
                     _LOGGER.info(
@@ -203,7 +204,7 @@ class ComelitVedo:
 
             if area_id not in self.areas:
                 if hasattr(self, "alarm_add_entities"):
-                    alarm_area = VedoAlarm(area_id, name, state, self)
+                    alarm_area = VedoAlarm(area_id, name, state, self, device_info=getattr(self, "device_info", None))
                     self.alarm_add_entities([alarm_area])
                     self.areas[area_id] = alarm_area
                     _LOGGER.info(
