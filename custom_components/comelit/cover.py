@@ -66,14 +66,16 @@ class ComelitCover(ComelitDevice, CoverEntity):
         self._hub.cover_up(self._id)
         if not stopping:
             self._state = STATE_OPENING
-        self.schedule_update_ha_state()
+        if self.hass is not None:
+            self.schedule_update_ha_state()
 
     def close_cover(self, stopping=False, **kwargs):
         _LOGGER.debug(f"Trying to CLOSE cover {self.name}! _state={self._state}")
         self._hub.cover_down(self._id)
         if not stopping:
             self._state = STATE_CLOSING
-        self.schedule_update_ha_state()
+        if self.hass is not None:
+            self.schedule_update_ha_state()
 
     def update_state(self, state, position=-1):
         super().update_state(state)
@@ -82,7 +84,8 @@ class ComelitCover(ComelitDevice, CoverEntity):
             old = self._position
             self._position = position
             if old != position:
-                self.schedule_update_ha_state()
+                if self.hass is not None:
+                    self.schedule_update_ha_state()
 
     def stop_cover(self, **kwargs):
         _LOGGER.debug(

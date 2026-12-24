@@ -180,12 +180,14 @@ class ComelitClimate(ComelitDevice, ClimateEntity):
                 self._setpoint_error = str(error)
                 self._state = dict(self._latest_received_state)
                 self._reported_target = self._state["target_temperature"]
-                self.schedule_update_ha_state()
+                if self.hass is not None:
+                    self.schedule_update_ha_state()
                 raise
             self._state = dict(self._latest_received_state)
             self._reported_target = self._state["target_temperature"]
             self._pending_temperature = None
-            self.schedule_update_ha_state()
+            if self.hass is not None:
+                self.schedule_update_ha_state()
 
     def _wait_for_state(self, predicate):
         deadline = time.monotonic() + SETPOINT_CONFIRM_TIMEOUT
@@ -224,7 +226,8 @@ class ComelitClimate(ComelitDevice, ClimateEntity):
             self._hub.climate_set_control_mode(self._id, target_mode)
             self._wait_for_state(lambda s: s.get("control_mode") == target_mode)
             self._state = dict(self._latest_received_state)
-            self.schedule_update_ha_state()
+            if self.hass is not None:
+                self.schedule_update_ha_state()
 
     def update_state(self, state):
         self._latest_received_state = dict(state)
@@ -255,6 +258,7 @@ class ComelitClimate(ComelitDevice, ClimateEntity):
                     )
             self._state = incoming
             # Confirmation/error attributes also need publishing when the target is equal.
-            self.schedule_update_ha_state()
+            if self.hass is not None:
+                self.schedule_update_ha_state()
         finally:
             self._command_lock.release()

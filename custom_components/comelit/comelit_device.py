@@ -45,7 +45,7 @@ class ComelitDevice(Entity):
     def update_state(self, state):
         old = self._state
         self._state = state
-        if old != state:
+        if old != state and self.hass is not None:
             self.schedule_update_ha_state()
 
     @property

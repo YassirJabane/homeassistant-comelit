@@ -100,8 +100,24 @@ async def async_setup_audio(hass, config):
             return
         connection.send_result(msg["id"])
 
+    existing = hass.data.get("comelit", {}).get("vip_audio", {})
+    prev_stop = existing.get("stop")
+    if prev_stop is not None:
+        prev_stop()
+
     websocket_api.async_register_command(hass, start)
     websocket_api.async_register_command(hass, control)
-    hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STOP, lambda _event: stop())
-    hass.data.setdefault("comelit", {})["vip_audio"] = {"stop": stop}
-    return stop
+    unsub_stop = hass.bus.async_listen_once(
+        EVENT_HOMEASSISTANT_STOP, lambda _event: stop()
+    )
+
+    @callback
+    def teardown():
+        stop()
+        unsub_stop()
+        vip_data = hass.data.get("comelit", {}).get("vip_audio")
+        if vip_data and vip_data.get("stop") is teardown:
+            hass.data["comelit"].pop("vip_audio", None)
+
+    hass.data.setdefault("comelit", {})["vip_audio"] = {"stop": teardown}
+    return teardown

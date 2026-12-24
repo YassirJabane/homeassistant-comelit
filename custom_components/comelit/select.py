@@ -69,4 +69,5 @@ class ComelitClimateSelect(ComelitDevice, SelectEntity):
     def update_auto_man(self, auto_man):
         if self._auto_man != auto_man:
             self._auto_man = auto_man
-            self.schedule_update_ha_state()
+            if self.hass is not None:
+                self.schedule_update_ha_state()

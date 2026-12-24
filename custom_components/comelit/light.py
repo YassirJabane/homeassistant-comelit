@@ -79,7 +79,8 @@ class ComelitLight(ComelitDevice, LightEntity):
         self._rgb = rgb
         self._state = state
         if changed:
-            self.schedule_update_ha_state()
+            if self.hass is not None:
+                self.schedule_update_ha_state()
 
     def turn_on(self, **kwargs):
         if ATTR_BRIGHTNESS in kwargs:
@@ -90,11 +91,13 @@ class ComelitLight(ComelitDevice, LightEntity):
         self._state = (
             STATE_ON  # Immediately update the state, don't wait for the next update
         )
-        self.schedule_update_ha_state()
+        if self.hass is not None:
+            self.schedule_update_ha_state()
 
     def turn_off(self, **kwargs):
         self._light.light_off(self._id)
         self._state = (
             STATE_OFF  # Immediately update the state, don't wait for the next update
         )
-        self.schedule_update_ha_state()
+        if self.hass is not None:
+            self.schedule_update_ha_state()

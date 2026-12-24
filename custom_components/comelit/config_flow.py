@@ -147,7 +147,7 @@ class ComelitConfigFlow(ConfigFlow, domain=DOMAIN):
     @callback
     def async_get_options_flow(config_entry: ConfigEntry) -> OptionsFlow:
         """Return the options flow handler."""
-        return ComelitOptionsFlowHandler(config_entry)
+        return ComelitOptionsFlowHandler()
 
     def _entry_unique_id(self, data: dict[str, Any]) -> str:
         if CONF_HUB in data and data[CONF_HUB]:
@@ -368,9 +368,6 @@ class ComelitConfigFlow(ConfigFlow, domain=DOMAIN):
 class ComelitOptionsFlowHandler(OptionsFlow):
     """Handle Comelit SimpleHome/Vedo options from the UI."""
 
-    def __init__(self, config_entry: ConfigEntry) -> None:
-        self._config_entry = config_entry
-
     async def async_step_init(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
@@ -378,8 +375,8 @@ class ComelitOptionsFlowHandler(OptionsFlow):
         if user_input is not None:
             return self.async_create_entry(title="", data=user_input)
 
-        options = self._config_entry.options
-        hub_data = self._config_entry.data.get(CONF_HUB) or {}
+        options = self.config_entry.options
+        hub_data = self.config_entry.data.get(CONF_HUB) or {}
         schema = vol.Schema(
             {
                 vol.Optional(
