@@ -1,5 +1,5 @@
 {
-  "name": "Comelit SimpleHome/Vedo integration for Home Assistant",
+  "name": "Comelit SimpleHome/Vedo (Enhanced Fork)",
   "homeassistant": "2026.6.0",
   "render_readme": true
 }
