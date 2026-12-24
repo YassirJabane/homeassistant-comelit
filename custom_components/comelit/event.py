@@ -31,6 +31,7 @@ async def async_setup_entry(hass, entry, async_add_entities):
 class ComelitDoorbell(EventEntity):
     """Doorbell event entity fed by Comelit Hub ViP MQTT notifications."""
 
+    _attr_has_entity_name = False
     _attr_should_poll = False
     _attr_device_class = EventDeviceClass.DOORBELL
     _attr_event_types = ["ring"]

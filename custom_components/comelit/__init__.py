@@ -14,6 +14,7 @@ from homeassistant.const import (
 )
 from homeassistant.core import HomeAssistant
 import homeassistant.helpers.config_validation as cv
+from homeassistant.helpers import device_registry as dr, entity_registry as er
 from homeassistant.helpers.device_registry import DeviceInfo
 import voluptuous as vol
 
@@ -135,12 +136,18 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             scan_interval,
         )
         hub.hass = hass
-        hub.device_info = DeviceInfo(
-            identifiers={(DOMAIN, hub_serial)},
-            name=f"Comelit Hub ({hub_serial})",
-            manufacturer="Comelit",
-            model="SimpleHome Hub",
-        )
+        # Keep individual Hub entities detached from a shared Hub device so HA
+        # and Matter bridges never prepend "Comelit Hub (<serial>) " to names.
+        hub.device_info = None
+        ent_reg = er.async_get(hass)
+        dev_reg = dr.async_get(hass)
+        old_hub_device = dev_reg.async_get_device(identifiers={(DOMAIN, hub_serial)})
+        if old_hub_device is not None:
+            for reg_entity in er.async_entries_for_device(
+                ent_reg, old_hub_device.id, include_disabled_entities=True
+            ):
+                ent_reg.async_update_entity(reg_entity.entity_id, device_id=None)
+            dev_reg.async_remove_device(old_hub_device.id)
         entry_data["hub"] = hub
         hass.data[DOMAIN]["hub"] = hub
 

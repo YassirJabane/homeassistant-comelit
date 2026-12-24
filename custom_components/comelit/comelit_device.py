@@ -8,6 +8,8 @@ from .const import DOMAIN
 class ComelitDevice(Entity):
     """Base entity keeping legacy unique_id/name format while supporting device_info."""
 
+    _attr_has_entity_name = False
+
     def __init__(self, id, device_type, name, device_info=None):
         """Initialize the Comelit device."""
         self._is_available = True
